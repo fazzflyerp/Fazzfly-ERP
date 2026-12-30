@@ -505,6 +505,14 @@ export default function SalesCharts({
                       </span>
                     </p>
                   )}
+                  {data.memberUsed > 0 && (
+                    <p className="text-xs text-slate-600">
+                      ตัด Member:{" "}
+                      <span className="font-semibold">
+                        {data.memberUsed.toLocaleString("th-TH", { maximumFractionDigits: 0 })}
+                      </span>
+                    </p>
+                  )}
                   {data.profitMargin !== undefined && (
                     <p className="text-xs text-slate-600">
                       % กำไร:{" "}
@@ -615,6 +623,9 @@ export default function SalesCharts({
                         ยอดขาย
                       </th>
                       <th className="px-2 lg:px-4 py-2 lg:py-3 text-right font-bold text-slate-700 whitespace-nowrap">
+                        ตัด Member
+                      </th>
+                      <th className="px-2 lg:px-4 py-2 lg:py-3 text-right font-bold text-slate-700 whitespace-nowrap">
                         กำไร
                       </th>
                       <th className="px-2 lg:px-4 py-2 lg:py-3 text-right font-bold text-slate-700 whitespace-nowrap">
@@ -636,6 +647,9 @@ export default function SalesCharts({
                             minimumFractionDigits: 0,
                             maximumFractionDigits: 0,
                           }) || "-"}
+                        </td>
+                        <td className="px-2 lg:px-4 py-2 lg:py-3 text-right text-slate-700 whitespace-nowrap text-xs lg:text-sm">
+                          ฿{(item.memberUsed || 0).toLocaleString("th-TH", { maximumFractionDigits: 0 })}
                         </td>
                         <td className="px-2 lg:px-4 py-2 lg:py-3 text-right font-semibold text-green-600 whitespace-nowrap text-xs lg:text-sm">
                           ฿{item.value.toLocaleString("th-TH", {
@@ -668,6 +682,9 @@ export default function SalesCharts({
                             maximumFractionDigits: 0,
                           }
                         ) || "-"}
+                      </td>
+                      <td className="px-2 lg:px-4 py-2 lg:py-3 text-right text-slate-800 text-xs lg:text-sm">
+                        {(waterfallData[waterfallData.length - 1]?.memberUsed || 0).toLocaleString("th-TH", { maximumFractionDigits: 0 })}
                       </td>
                       <td className="px-2 lg:px-4 py-2 lg:py-3 text-right text-blue-700 text-xs lg:text-sm">
                         {waterfallData[waterfallData.length - 1]?.value.toLocaleString(

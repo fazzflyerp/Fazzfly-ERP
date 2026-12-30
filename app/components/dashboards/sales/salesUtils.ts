@@ -393,7 +393,7 @@ export function generatePieChartData(rows: any[]): any[] {
  * Generate waterfall chart data (Profit by Program)
  */
 export function generateWaterfallData(rows: any[]): any[] {
-  const grouped: Record<string, { profit: number; sales: number }> = {};
+  const grouped: Record<string, { profit: number; sales: number; memberUsed: number; base: number }> = {};
 
   rows.forEach((row) => {
     const program = String(row["program"] || "").trim();
@@ -408,10 +408,17 @@ export function generateWaterfallData(rows: any[]): any[] {
     const salesValue = parseNumericValue(row["total_sales"]) || 0;
 
     if (!grouped[program]) {
-      grouped[program] = { profit: 0, sales: 0 };
+      grouped[program] = { profit: 0, sales: 0, memberUsed: 0, base: 0 };
     }
+    const memberUsed = parseNumericValue(row["member_used"]) || 0;
+    // ฐานคิด % กำไร = ยอดขาย + ตัด Member
+    // แถวเปิด Member ที่ยังไม่มีกำไร ไม่นับเป็นฐาน ไม่งั้นเงินก้อนเดียวจะถูกนับซ้ำตอนตัด
+    const isOpenMember = /เปิด\s*member|member\s*เปิด/i.test(program);
+
     grouped[program].profit += profitValue;
     grouped[program].sales += salesValue;
+    grouped[program].memberUsed += memberUsed;
+    grouped[program].base += isOpenMember && profitValue === 0 ? 0 : salesValue + memberUsed;
   });
 
   const sortedPrograms = Object.entries(grouped)
@@ -419,22 +426,29 @@ export function generateWaterfallData(rows: any[]): any[] {
       name,
       value: data.profit,
       sales: data.sales,
+      memberUsed: data.memberUsed,
+      base: data.base,
       profitMargin:
-        data.sales > 0 ? (data.profit / data.sales) * 100 : 0,
+        data.base > 0 ? (data.profit / data.base) * 100 : 0,
     }))
     .sort((a, b) => b.value - a.value);
 
   let cumulative = 0;
   let totalSales = 0;
+  let totalMemberUsed = 0;
+  let totalBase = 0;
   const waterfallData = sortedPrograms.map((item) => {
     const start = cumulative;
     cumulative += item.value;
     totalSales += item.sales;
+    totalMemberUsed += item.memberUsed;
+    totalBase += item.base;
 
     return {
       name: item.name,
       value: item.value,
       sales: item.sales,
+      memberUsed: item.memberUsed,
       profitMargin: item.profitMargin,
       start: start,
       end: cumulative,
@@ -443,11 +457,12 @@ export function generateWaterfallData(rows: any[]): any[] {
   });
 
   const totalProfitMargin =
-    totalSales > 0 ? (cumulative / totalSales) * 100 : 0;
+    totalBase > 0 ? (cumulative / totalBase) * 100 : 0;
   waterfallData.push({
     name: "รวมทั้งหมด",
     value: cumulative,
     sales: totalSales,
+    memberUsed: totalMemberUsed,
     profitMargin: totalProfitMargin,
     start: 0,
     end: cumulative,
