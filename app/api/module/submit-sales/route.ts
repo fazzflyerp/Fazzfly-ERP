@@ -169,7 +169,7 @@ export async function POST(request: NextRequest) {
     const allRows = await saReadRange(spreadsheetId, sheetName);
     const headerRow = allRows[0] || [];
 
-    interface FieldConfig { fieldName: string; order: number; type: string; section: string; }
+    interface FieldConfig { fieldName: string; label?: string; order: number; type: string; section: string; }
 
     const columnIndices: Record<string, number> = {};
     let dateFieldIndex: number | null = null;
@@ -194,7 +194,22 @@ export async function POST(request: NextRequest) {
     const SENTINEL = new Set(["__on__", "__selected__"]);
     const cleanVal = (v: any) => { const s = String(v ?? ""); return SENTINEL.has(s) ? "" : v ?? ""; };
 
-    const rowsToInsert: any[][] = lineItems.map((item: any, idx: number) => {
+    // ตัด Member → ใส่ยอดที่ตัดลงช่องชำระ "Member" ให้เอง ถ้าพนักงานไม่ได้กรอก
+    // ยอดที่ตัด = จำนวนเงิน − ยอดที่จ่ายช่องทางอื่น
+    const memberField = lineItemFields.find((f) => /^payment_/i.test(f.fieldName) && /^member$/i.test((f.label || "").trim()));
+    const toNumber = (v: any) => parseFloat(String(cleanVal(v)).replace(/,/g, "")) || 0;
+    const fillMemberUsed = (item: any) => {
+      if (!memberField || String(item.program_status ?? "").trim() !== "ตัด Member") return item;
+      if (toNumber(item[memberField.fieldName]) > 0) return item;
+      const otherPaid = lineItemFields
+        .filter((f) => /^payment_/i.test(f.fieldName) && f !== memberField)
+        .reduce((sum, f) => sum + toNumber(item[f.fieldName]), 0);
+      const used = toNumber(item.price) - otherPaid;
+      return used > 0 ? { ...item, [memberField.fieldName]: used } : item;
+    };
+
+    const rowsToInsert: any[][] = lineItems.map((rawItem: any, idx: number) => {
+      const item = fillMemberUsed(rawItem);
       const row = new Array(maxColIndex + 1).fill("");
 
       customerFields.forEach((f: FieldConfig) => {
