@@ -269,20 +269,13 @@ export function getMetricChange(
   const periodField = configFields.find((f) => f.type === "period");
   if (!periodField) return { change: null, icon: "" };
 
-  const allUniquePeriods = Array.from(
-    new Set(
-      allData
-        .map((d) => String(d[periodField.fieldName]).trim())
-        .filter((p) => p !== "")
-    )
-  ).sort();
-
-  const currentIndex = allUniquePeriods.indexOf(currentMonth);
-  if (currentIndex <= 0) {
+  // รายการงวดเรียงใหม่ → เก่า งวดก่อนหน้าจึงอยู่ตำแหน่งถัดไป
+  const periods = getPeriodOptions(allData, configFields);
+  const currentIndex = periods.indexOf(currentMonth.trim());
+  const previousMonth = periods[currentIndex + 1];
+  if (currentIndex === -1 || !previousMonth) {
     return { change: null, icon: "" };
   }
-
-  const previousMonth = allUniquePeriods[currentIndex - 1];
 
   const currentData = allData.filter(
     (row) => String(row[periodField.fieldName]).trim() === currentMonth
@@ -568,19 +561,25 @@ export function getPeriodOptions(
     return [];
   }
 
-  return Array.from(
-    new Set(
-      data
-        .map((d) => d[periodField.fieldName])
-        .filter(
-          (p) =>
-            p !== null &&
-            p !== undefined &&
-            String(p).trim() !== ""
-        )
-        .map(String)
-    )
-  ).sort();
+  // เรียงใหม่ → เก่า ตามวันที่ของรายการในงวดนั้น (เรียงตามชื่อเดือนตรงๆ จะผิดลำดับ)
+  const dateField = configFields.find((f) => f.type === "date");
+  const periodDates = new Map<string, string[]>();
+  data.forEach((row) => {
+    const raw = row[periodField.fieldName];
+    if (raw === null || raw === undefined || String(raw).trim() === "") return;
+    const period = String(raw).trim();
+    const dates = periodDates.get(period) ?? [];
+    const date = dateField ? normalizeDate(String(row[dateField.fieldName] || "")) : null;
+    if (date) dates.push(date);
+    periodDates.set(period, dates);
+  });
+
+  // ใช้ค่ากลาง เพื่อไม่ให้วันที่กรอกผิดบางแถวทำให้ลำดับเพี้ยน
+  const middle = (dates: string[]) => dates.sort()[Math.floor(dates.length / 2)] ?? "";
+
+  return Array.from(periodDates, ([period, dates]) => ({ period, date: middle(dates) }))
+    .sort((a, b) => b.date.localeCompare(a.date) || b.period.localeCompare(a.period, "th-TH", { numeric: true }))
+    .map((p) => p.period);
 }
 
 /**
