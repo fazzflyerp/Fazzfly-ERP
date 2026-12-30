@@ -132,6 +132,10 @@ export default function SalesCharts({
 }: SalesChartsProps) {
   const [showProgramDetails, setShowProgramDetails] = useState(false);
   const [showTop10Only, setShowTop10Only] = useState(false);
+  // กราฟกำไรแยกตามรายการ: ซ่อนแท่ง "รวมทั้งหมด" และ "เปิด Member" ที่สูงจนแท่งอื่นอ่านยาก (ตารางยังแสดงครบ)
+  const profitBars = waterfallData
+    .slice(0, -1)
+    .filter((item) => !/เปิด\s*member|member\s*เปิด/i.test(item.name));
 
   // Detect screen size for responsive chart sizing
   const [isMobile, setIsMobile] = React.useState(false);
@@ -306,8 +310,8 @@ export default function SalesCharts({
             fontSize: "15px"
           }}
           cursor={{ stroke: '#94a3b8', strokeWidth: 1.5, strokeDasharray: '5 5' }}
-          formatter={(value: any) => {
-            return [`${Number(value).toLocaleString('th-TH')} ฿`, ''];
+          formatter={(value: any, name: any) => {
+            return [`${Number(value).toLocaleString('th-TH')} ฿`, name];
           }}
         />
         
@@ -428,7 +432,7 @@ export default function SalesCharts({
       </h3>
       
       {/* ✅ Toggle Button - Desktop/Tablet Only */}
-      {!isMobile && waterfallData.length > 11 && (
+      {!isMobile && profitBars.length > 10 && (
         <button
           onClick={() => setShowTop10Only(!showTop10Only)}
           className={`px-4 py-2 rounded-lg font-semibold text-sm transition-all ${
@@ -446,10 +450,10 @@ export default function SalesCharts({
       <BarChart
         data={
           isMobile 
-            ? waterfallData.slice(0, 10) 
+            ? profitBars.slice(0, 10) 
             : showTop10Only 
-              ? waterfallData.slice(0, 10)
-              : waterfallData
+              ? profitBars.slice(0, 10)
+              : profitBars
         }
         margin={{ top: 20, right: 10, left: isMobile ? 0 : 10, bottom: isMobile ? 60 : 20 }}
       >
@@ -517,10 +521,10 @@ export default function SalesCharts({
         />
         <Bar dataKey="value" name="">
           {(isMobile 
-            ? waterfallData.slice(0, 10) 
+            ? profitBars.slice(0, 10) 
             : showTop10Only 
-              ? waterfallData.slice(0, 10)
-              : waterfallData
+              ? profitBars.slice(0, 10)
+              : profitBars
           ).map((entry, index) => (
             <Cell key={`cell-${index}`} fill={entry.fill} />
           ))}
@@ -529,19 +533,19 @@ export default function SalesCharts({
     </ResponsiveContainer>
 
     {/* Mobile Notice */}
-    {isMobile && waterfallData.length > 10 && (
+    {isMobile && profitBars.length > 10 && (
       <div className="mt-3 p-3 bg-blue-50 border border-blue-200 rounded-lg">
         <p className="text-xs text-blue-700">
-          📱 สำหรับ Mobile ระบบจะแสดง Top 10 ของรายการ จากทั้งหมด {waterfallData.length - 1} รายการ
+          📱 สำหรับ Mobile ระบบจะแสดง Top 10 ของรายการ จากทั้งหมด {profitBars.length} รายการ
         </p>
       </div>
     )}
 
     {/* Desktop/Tablet Notice */}
-    {!isMobile && showTop10Only && waterfallData.length > 11 && (
+    {!isMobile && showTop10Only && profitBars.length > 10 && (
       <div className="mt-3 p-3 bg-blue-50 border border-blue-200 rounded-lg">
         <p className="text-xs text-blue-700">
-          กำลังแสดง Top 10 รายการ จากทั้งหมด {waterfallData.length - 1} รายการ
+          กำลังแสดง Top 10 รายการ จากทั้งหมด {profitBars.length} รายการ
         </p>
       </div>
     )}
