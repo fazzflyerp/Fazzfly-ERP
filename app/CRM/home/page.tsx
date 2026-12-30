@@ -1,6 +1,6 @@
 // app/CRM/home/page.tsx
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useSession } from "next-auth/react";
 import { useRouter, useSearchParams } from "next/navigation";
 
@@ -81,6 +81,20 @@ export default function CRMPage() {
     if (status === "unauthenticated") router.push("/login");
     else if (status === "authenticated") boot();
   }, [status]);
+
+  // ?customer=<รหัสหรือชื่อ> → เปิดประวัติลูกค้าคนนั้น (ลิงก์จาก Sales Dashboard)
+  const openedFromUrl = useRef(false);
+  useEffect(() => {
+    const q = searchParams.get("customer");
+    if (!q || openedFromUrl.current || loading || custs.length === 0) return;
+    openedFromUrl.current = true;
+    const byId = custs.find(c => c.customer_id === q);
+    const byName = custs.filter(c => (c.full_name || "").trim() === q);
+    const found = byId || (byName.length === 1 ? byName[0] : null);
+    setTab("custs");
+    if (found) setDCust(found);
+    else setCustQ(q); // ไม่เจอหรือชื่อซ้ำ → ใส่ในช่องค้นหาให้เลือกเอง
+  }, [loading, custs]);
 
 
   // ───────────────────────────────────────────────────────────────────────────

@@ -10,6 +10,7 @@ import { normalizeDate } from "./salesUtils";
 
 interface RankingRow {
   cust_name: string;
+  cust_id: string;
   count: number;
   total_sales: number;
   profit: number;
@@ -32,6 +33,11 @@ function formatDate(raw: any): string {
   if (!n) return String(raw);
   const [y, m, d] = n.split("-");
   return `${d}/${m}/${y}`;
+}
+
+// ลิงก์ไปประวัติลูกค้าใน CRM — ไม่มีรหัสให้ค้นด้วยชื่อแทน
+function crmHref(name: string, id?: string) {
+  return `/CRM/home?tab=custs&customer=${encodeURIComponent(id || name)}`;
 }
 
 export default function SalesRanking({ rankingTableData, allData }: SalesRankingProps) {
@@ -66,6 +72,8 @@ export default function SalesRanking({ rankingTableData, allData }: SalesRanking
       }) || "program"
     : "program";
 
+  const selectedId = rankingTableData.find((r) => r.cust_name === selectedCustomer)?.cust_id;
+
   const salesField  = "total_sales";
   const profitField = "profit";
   const costField   = "cost";
@@ -88,6 +96,7 @@ export default function SalesRanking({ rankingTableData, allData }: SalesRanking
             <thead>
               <tr className="border-b-2 border-slate-300 bg-slate-50">
                 <th className="px-4 py-3 text-center font-bold text-slate-700 w-16">ลำดับ</th>
+                <th className="px-4 py-3 text-left font-bold text-slate-700">รหัสลูกค้า</th>
                 <th className="px-4 py-3 text-left font-bold text-slate-700">ชื่อลูกค้า</th>
                 <th className="px-4 py-3 text-right font-bold text-slate-700">จำนวนครั้ง</th>
                 <th className="px-4 py-3 text-right font-bold text-slate-700">ยอดรวม</th>
@@ -103,6 +112,13 @@ export default function SalesRanking({ rankingTableData, allData }: SalesRanking
                 >
                   <td className="px-4 py-3 text-center font-bold text-slate-800 text-lg">
                     {idx === 0 ? "🥇" : idx === 1 ? "🥈" : idx === 2 ? "🥉" : idx + 1}
+                  </td>
+                  <td className="px-4 py-3 whitespace-nowrap">
+                    <a href={crmHref(row.cust_name, row.cust_id)} target="_blank" rel="noopener noreferrer"
+                      onClick={(e) => e.stopPropagation()} title="ดูประวัติใน CRM"
+                      className="text-xs font-semibold text-pink-600 hover:underline">
+                      {row.cust_id || "ดูใน CRM"} ↗
+                    </a>
                   </td>
                   <td className="px-4 py-3 font-semibold text-blue-600 underline decoration-dotted">
                     {row.cust_name}
@@ -136,6 +152,11 @@ export default function SalesRanking({ rankingTableData, allData }: SalesRanking
                   <div>
                     <p className="font-bold text-blue-600 text-sm underline decoration-dotted">{row.cust_name}</p>
                     <p className="text-xs text-slate-500">{row.count} ครั้ง • กดดูรายการ</p>
+                    <a href={crmHref(row.cust_name, row.cust_id)} target="_blank" rel="noopener noreferrer"
+                      onClick={(e) => e.stopPropagation()}
+                      className="text-xs font-semibold text-pink-600 hover:underline">
+                      {row.cust_id || "ดูใน CRM"} ↗
+                    </a>
                   </div>
                 </div>
               </div>
@@ -170,6 +191,10 @@ export default function SalesRanking({ rankingTableData, allData }: SalesRanking
               <div>
                 <h2 className="text-lg font-bold text-slate-800">{selectedCustomer}</h2>
                 <p className="text-sm text-slate-500 mt-0.5">ประวัติการใช้บริการ — {customerTxns.length} รายการ</p>
+                <a href={crmHref(selectedCustomer, selectedId)} target="_blank" rel="noopener noreferrer"
+                  className="inline-block mt-1 text-sm font-semibold text-pink-600 hover:underline">
+                  {selectedId ? `${selectedId} • ` : ""}ดูประวัติใน CRM ↗
+                </a>
               </div>
               <button
                 onClick={() => setSelectedCustomer(null)}

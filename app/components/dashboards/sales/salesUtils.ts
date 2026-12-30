@@ -507,7 +507,7 @@ export function generateDoctorProgramData(rows: any[]): {
  */
 export function generateRankingTableData(rows: any[]): any[] {
   const grouped: {
-    [key: string]: { count: number; total_sales: number; profit: number };
+    [key: string]: { cust_id: string; count: number; total_sales: number; profit: number };
   } = {};
 
   rows.forEach((row) => {
@@ -518,8 +518,9 @@ export function generateRankingTableData(rows: any[]): any[] {
     const profitValue = parseNumericValue(row["profit"]) || 0;
 
     if (!grouped[custName]) {
-      grouped[custName] = { count: 0, total_sales: 0, profit: 0 };
+      grouped[custName] = { cust_id: "", count: 0, total_sales: 0, profit: 0 };
     }
+    if (!grouped[custName].cust_id) grouped[custName].cust_id = String(row["cust_id"] || "").trim();
     grouped[custName].count += 1;
     grouped[custName].total_sales += salesValue;
     grouped[custName].profit += profitValue;
@@ -528,6 +529,7 @@ export function generateRankingTableData(rows: any[]): any[] {
   const tableData = Object.entries(grouped)
     .map(([name, data]) => ({
       cust_name: name,
+      cust_id: data.cust_id,
       count: data.count,
       total_sales: data.total_sales,
       profit: data.profit,
