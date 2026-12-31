@@ -87,6 +87,7 @@ export async function GET(request: NextRequest) {
     const doctorCol  = findCol("doctor",          ["แพทย์", "เเพทย์", "หมอ"]);
     const staffCol   = findCol("staff",           ["พนักงาน bt", "bt", "บิวตี้"]);
     const usageCol   = findCol("program_usage",   ["ยังไม่ใช้", "ใช้คอร์ส"]);
+    const memberUsedCol = txHeaders.indexOf("ใช้ member");
 
     // cust_id ใน transactions เก็บ value จาก Helper_OPD col A ซึ่ง = customer_id ตรงๆ
     const parseNum = (v: any) => {
@@ -117,6 +118,7 @@ export async function GET(request: NextRequest) {
         program:        programCol !== -1 ? (row[programCol] || "").toString().trim() : "",
         quantity:       parseNum(qtyCol   !== -1 ? row[qtyCol]   : 0),
         price:          parseNum(priceCol !== -1 ? row[priceCol] : 0),
+        member_used:    parseNum(memberUsedCol !== -1 ? row[memberUsedCol] : 0),
         doctor:         doctorCol  !== -1 ? (row[doctorCol]  || "").toString().trim() : "",
         staff:          staffCol   !== -1 ? (row[staffCol]   || "").toString().trim() : "",
         usedCourse: !(["true","1","✓","yes","TRUE"].includes((row[usageCol] || "").toString().trim())),

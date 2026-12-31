@@ -359,6 +359,7 @@ interface TxRecord {
   program: string;
   quantity: number;
   price: number;
+  member_used?: number;
   doctor: string;
   staff: string;
   usedCourse: boolean;
@@ -544,12 +545,17 @@ export function CustDetailPanel({ cust, onClose, courses, apts, clientId, txMod,
   const isAddAction    = (s: string)    => /เปิด|ซื้อ|ชื้อ|add|buy|open|เพิ่ม/i.test(s);
   const isDeductAction = (s: string)    => /ตัด|ใช้|cut|use|deduct|หัก/i.test(s);
 
+  // เปิด Member: "จำนวน" = วงเงินที่ได้, "จำนวนเงิน" = ที่จ่ายจริง (แถวเก่าที่กรอกจำนวน = 1 ใช้ยอดจ่ายแทน)
+  // ตัด Member: ใช้ยอดช่อง "ใช้ Member" ถ้าไม่มีใช้จำนวนเงิน
+  const memberAmount = (tx: TxRecord) =>
+    isMemberAdd(tx) ? Math.max(tx.quantity, tx.price) : (tx.member_used || tx.price);
+
   // ── คำนวณ Member balance และ Course balance จาก txList (ต้องอยู่ก่อน early return) ─
   const memberBalance = _useMemo(() => {
     let bal = 0;
     for (const tx of txList) {
-      if (isMemberAdd(tx))    bal += tx.price;
-      else if (isMemberDeduct(tx)) bal -= tx.price;
+      if (isMemberAdd(tx))    bal += memberAmount(tx);
+      else if (isMemberDeduct(tx)) bal -= memberAmount(tx);
     }
     return bal;
   }, [txList]);
@@ -796,7 +802,7 @@ export function CustDetailPanel({ cust, onClose, courses, apts, clientId, txMod,
                           ? <p className="text-xs text-slate-400 text-center py-2">ไม่มีรายการ</p>
                           : memberHistory.map((tx, i) => {
                               const isAdd = isMemberAdd(tx);
-                              const amt   = tx.price;
+                              const amt   = memberAmount(tx);
                               return (
                                 <div key={i} className="flex items-center justify-between text-xs">
                                   <div className="flex items-center gap-1.5">
