@@ -318,6 +318,19 @@ export default function ReceiptSimplePage() {
   }, [config, transactions]);
 
   // ✅ 5. Generate PDF and Upload to Google Drive
+  // รวมยอดทุกช่องทางชำระ (payment_*) ตาม config เพื่อให้ช่องทางที่เพิ่มใหม่แสดงในใบเสร็จอัตโนมัติ
+  const getPaymentMethods = (items: any[]) =>
+    config
+      .filter((field) => field.fieldName.startsWith('payment_') && field.order !== null)
+      .map((field) => ({
+        method: field.label || field.fieldName,
+        amount: items.reduce((sum, item) => {
+          const amount = parseFloat(item[field.fieldName]?.toString().replace(/,/g, '') || '0');
+          return sum + (isNaN(amount) ? 0 : amount);
+        }, 0),
+      }))
+      .filter((p) => p.amount > 0);
+
   const handleGeneratePDF = async () => {
     if (!selectedReceipt || !moduleInfo) return;
     try {
@@ -376,32 +389,7 @@ export default function ReceiptSimplePage() {
           const val = item.total_sales?.toString().replace(/,/g, '') || '0';
           return sum + parseFloat(val);
         }, 0),
-        paymentMethods: (() => {
-          const payments: Array<{method: string, amount: number}> = [];
-          const paymentTotals: Record<string, number> = {
-            payment_1: 0, payment_2: 0, payment_3: 0, payment_4: 0, payment_5: 0,
-          };
-          selectedReceipt.items.forEach(item => {
-            Object.keys(paymentTotals).forEach(key => {
-              const val = item[key]?.toString().replace(/,/g, '') || '0';
-              const amount = parseFloat(val);
-              if (!isNaN(amount)) paymentTotals[key] += amount;
-            });
-          });
-          const paymentLabels: Record<string, string> = {};
-          config.forEach((field) => {
-            if (field.fieldName.startsWith('payment_')) {
-              paymentLabels[field.fieldName] = field.label || field.fieldName;
-            }
-          });
-          if (Object.keys(paymentLabels).length === 0) {
-            ['payment_1','payment_2','payment_3','payment_4','payment_5'].forEach(k => { paymentLabels[k] = k; });
-          }
-          Object.entries(paymentTotals).forEach(([key, amount]) => {
-            if (amount > 0) payments.push({ method: paymentLabels[key], amount });
-          });
-          return payments;
-        })(),
+        paymentMethods: getPaymentMethods(selectedReceipt.items),
       };
 
       const accessToken = (session as any)?.accessToken;
@@ -748,32 +736,7 @@ export default function ReceiptSimplePage() {
                   const val = item.total_sales?.toString().replace(/,/g, '') || '0';
                   return sum + parseFloat(val);
                 }, 0)}
-                paymentMethods={(() => {
-                  const payments: Array<{method: string, amount: number}> = [];
-                  const paymentTotals: Record<string, number> = {
-                    payment_1: 0, payment_2: 0, payment_3: 0, payment_4: 0, payment_5: 0,
-                  };
-                  selectedReceipt.items.forEach(item => {
-                    Object.keys(paymentTotals).forEach(key => {
-                      const val = item[key]?.toString().replace(/,/g, '') || '0';
-                      const amount = parseFloat(val);
-                      if (!isNaN(amount)) paymentTotals[key] += amount;
-                    });
-                  });
-                  const paymentLabels: Record<string, string> = {};
-                  config.forEach((field) => {
-                    if (field.fieldName.startsWith('payment_')) {
-                      paymentLabels[field.fieldName] = field.label || field.fieldName;
-                    }
-                  });
-                  if (Object.keys(paymentLabels).length === 0) {
-                    ['payment_1','payment_2','payment_3','payment_4','payment_5'].forEach(k => { paymentLabels[k] = k; });
-                  }
-                  Object.entries(paymentTotals).forEach(([key, amount]) => {
-                    if (amount > 0) payments.push({ method: paymentLabels[key], amount });
-                  });
-                  return payments;
-                })()}
+                paymentMethods={getPaymentMethods(selectedReceipt.items)}
               />
             </div>
             <div className="sticky bottom-0 bg-slate-50 border-t border-slate-200 px-6 py-4 flex gap-3 rounded-b-2xl">
