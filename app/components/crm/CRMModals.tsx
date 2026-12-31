@@ -1,5 +1,6 @@
 // app/components/crm/CRMModals.tsx
 "use client";
+import { isMemberAdd, isMemberDeduct, memberAmount, memberBalanceOf } from "@/lib/member-balance";
 import { Modal, MHead, BtnPrimary, BtnSecondary, Inp, Sel, Txt, FL, Badge, Ic, IC } from "@/app/components/crm/crm.ui";
 import { S_CFG, F_CFG, MEMBER_CFG, TIMES, fmtDate, getFieldOptions } from "@/app/components/crm/crm.types";
 import type { Appointment, Customer, Course, FollowUp, CRMConfig, HelperOption, FormField } from "@/app/components/crm/crm.types";
@@ -538,27 +539,12 @@ export function CustDetailPanel({ cust, onClose, courses, apts, clientId, txMod,
 
   // ── pattern helpers ───────────────────────────────────────────────────────────
   // ตรวจทั้ง program และ program_status ร่วมกัน เพราะแต่ละ Sheet เก็บต่างกัน
-  const combined   = (tx: TxRecord) => (tx.program + " " + tx.program_status).toLowerCase();
-  const isMemberAdd    = (tx: TxRecord) => /เปิด.{0,5}member|member.{0,5}เปิด/i.test(combined(tx));
-  const isMemberDeduct = (tx: TxRecord) => /ตัด.{0,5}member|member.{0,5}ตัด/i.test(combined(tx));
   const isMemberTx     = (tx: TxRecord) => isMemberAdd(tx) || isMemberDeduct(tx);
   const isAddAction    = (s: string)    => /เปิด|ซื้อ|ชื้อ|add|buy|open|เพิ่ม/i.test(s);
   const isDeductAction = (s: string)    => /ตัด|ใช้|cut|use|deduct|หัก/i.test(s);
 
-  // เปิด Member: "จำนวน" = วงเงินที่ได้, "จำนวนเงิน" = ที่จ่ายจริง (แถวเก่าที่กรอกจำนวน = 1 ใช้ยอดจ่ายแทน)
-  // ตัด Member: ใช้ยอดช่อง "ใช้ Member" ถ้าไม่มีใช้จำนวนเงิน
-  const memberAmount = (tx: TxRecord) =>
-    isMemberAdd(tx) ? Math.max(tx.quantity, tx.price) : (tx.member_used || tx.price);
-
   // ── คำนวณ Member balance และ Course balance จาก txList (ต้องอยู่ก่อน early return) ─
-  const memberBalance = _useMemo(() => {
-    let bal = 0;
-    for (const tx of txList) {
-      if (isMemberAdd(tx))    bal += memberAmount(tx);
-      else if (isMemberDeduct(tx)) bal -= memberAmount(tx);
-    }
-    return bal;
-  }, [txList]);
+  const memberBalance = _useMemo(() => memberBalanceOf(txList), [txList]);
 
   const courseMap = _useMemo(() => {
     const map: Record<string, { bought: number; used: number; history: TxRecord[] }> = {};

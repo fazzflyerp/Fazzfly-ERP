@@ -8,6 +8,8 @@ import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import ImageUpload from "../../components/ImageUpload";
 import QuickNav, { QuickNavTrigger } from "@/app/components/QuickNav";
+import { checkSalesRows, isCutMemberStatus, isOpenMemberProgram } from "@/lib/sales-checks";
+import { memberBalanceOf } from "@/lib/member-balance";
 
 interface FormField {
     fieldName: string;
@@ -226,6 +228,75 @@ export default function FormPage() {
         setHelperInfo({});
     };
 
+    // ── ตัวดักรายการขาย ─────────────────────────────────────────────────────
+    // ใช้เฉพาะชีทที่มีระบบ Member (มีสถานะรายการ + ช่องทางชำระชื่อ "Member")
+    const memberPayField = formFields.find(f => /^payment_/i.test(f.fieldName) && /^member$/i.test((f.label || "").trim()));
+    const hasSalesChecks = isSales && !!memberPayField && formFields.some(f => f.fieldName === "program_status");
+
+    const [usualQuantity, setUsualQuantity] = useState<Record<string, number>>({});
+    const programOrder = formFields.find(f => f.fieldName === "program")?.order;
+    const quantityOrder = formFields.find(f => f.fieldName === "quantity")?.order;
+
+    useEffect(() => {
+        if (!hasSalesChecks || !spreadsheetId || !sheetName || !programOrder || !quantityOrder) return;
+        const params = new URLSearchParams({ spreadsheetId, sheetName, programCol: String(programOrder), quantityCol: String(quantityOrder) });
+        fetch(`/api/module/quantity-stats?${params}`)
+            .then(res => res.ok ? res.json() : null)
+            .then(json => setUsualQuantity(json?.usualQuantity ?? {}))
+            .catch(() => { /* เตือนจำนวนผิดปกติไม่ได้ ไม่บล็อกการบันทึก */ });
+    }, [hasSalesChecks, spreadsheetId, sheetName, programOrder, quantityOrder]);
+
+    const customerId = customerData.cust_id || "";
+    const usesMember = lineItems.some(row => isCutMemberStatus(row.program_status || "") || isOpenMemberProgram(row.program || ""));
+    const [memberInfo, setMemberInfo] = useState<{ customerId: string; balance: number } | null>(null);
+
+    const fetchMemberBalance = async (id: string): Promise<number | null> => {
+        try {
+            const params = new URLSearchParams({ spreadsheetId: spreadsheetId!, sheetName: sheetName!, configName: configName!, customerId: id });
+            const res = await fetch(`/api/crm/transactions?${params}`);
+            if (!res.ok) return null;
+            const json = await res.json();
+            return memberBalanceOf(json.transactions || []);
+        } catch {
+            return null;
+        }
+    };
+
+    useEffect(() => {
+        if (!hasSalesChecks || !usesMember || !customerId) return;
+        let cancelled = false;
+        fetchMemberBalance(customerId).then(balance => {
+            if (!cancelled && balance !== null) setMemberInfo({ customerId, balance });
+        });
+        return () => { cancelled = true; };
+    }, [hasSalesChecks, usesMember, customerId]);
+
+    // คืน false = ไม่ให้บันทึก (ติดข้อผิดพลาด หรือพนักงานกดยกเลิก)
+    const confirmSalesRows = async (rows: Record<string, string>[]) => {
+        const needsBalance = rows.some(row => isCutMemberStatus(row.program_status || ""));
+        const result = checkSalesRows({
+            rows,
+            paymentFields: formFields.filter(f => /^payment_/i.test(f.fieldName) && f !== memberPayField).map(f => f.fieldName),
+            memberField: memberPayField!.fieldName,
+            balance: needsBalance && customerId ? await fetchMemberBalance(customerId) : null,
+            usualQuantity,
+        });
+        if (result.errors.length > 0) {
+            setError(result.errors.join(" • "));
+            window.scrollTo({ top: 0, behavior: "smooth" });
+            return false;
+        }
+        setError(null);
+        return window.confirm([
+            `ตรวจก่อนบันทึก — ลูกค้า ${customerId || "-"}`,
+            "",
+            ...result.summary,
+            ...(result.warnings.length ? ["", "⚠️ โปรดตรวจอีกครั้ง", ...result.warnings.map(w => `• ${w}`)] : []),
+            "",
+            "ยืนยันบันทึก?",
+        ].join("\n"));
+    };
+
     // Sales-specific validation: ถ้ากรอกเงินแล้ว และสถานะไม่ใช่ "ตัด Member"
     // → ต้องเลือก ประเภทของราคา และ ช่องทางชำระ เสมอ
     const isPriceTypeFn = (fn: string) => /^price_type_/i.test(fn);
@@ -346,6 +417,12 @@ export default function FormPage() {
             return;
         }
 
+        if (hasSalesChecks && hasSection) {
+            setSubmitting(true); // กันกดซ้ำระหว่างตรวจวงเงิน
+            const ok = await confirmSalesRows(lineItems.filter((row) => Object.values(row).some((v) => v)));
+            if (!ok) { setSubmitting(false); return; }
+        }
+
         setSubmitting(true);
 
         try {
@@ -391,6 +468,7 @@ export default function FormPage() {
 
             setSuccess(true);
             clearAll();
+            setMemberInfo(null);
 
             window.scrollTo({ top: 0, behavior: "smooth" });
             setTimeout(() => setSuccess(false), 5000);
@@ -939,6 +1017,12 @@ export default function FormPage() {
                         </div>
                     )}
 
+                    {hasSalesChecks && usesMember && memberInfo?.customerId === customerId && (
+                        <div className="mb-4 sm:mb-6 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+                            วงเงิน Member คงเหลือ (ก่อนบิลนี้): <span className="font-bold">฿{memberInfo.balance.toLocaleString('th-TH')}</span>
+                        </div>
+                    )}
+
                     {/* ✅ Line Items Section */}
                     {(lineItemFields.length > 0 || (!hasSection && formFields.length > 0)) && (
                         <div className="space-y-4">
@@ -973,7 +1057,11 @@ export default function FormPage() {
                                                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
                                                     {regularFields.map(field => (
                                                         <div key={field.fieldName} className={field.type === "textarea" || field.type === "image" ? "md:col-span-2 lg:col-span-3" : ""}>
-                                                            {renderField(field, row[field.fieldName] || "", (val) => handleLineItemChange(field.fieldName, val, idx, field.helper!))}
+                                                            {renderField(
+                                                                hasSalesChecks && isOpenMemberProgram(row.program || "") && (field.fieldName === "quantity" || field.fieldName === "price")
+                                                                    ? { ...field, label: field.fieldName === "quantity" ? "วงเงินที่ได้" : "ยอดจ่ายจริง" }
+                                                                    : field,
+                                                                row[field.fieldName] || "", (val) => handleLineItemChange(field.fieldName, val, idx, field.helper!))}
                                                         </div>
                                                     ))}
                                                 </div>
