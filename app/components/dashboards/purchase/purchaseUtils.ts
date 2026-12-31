@@ -4,6 +4,9 @@
  * ✅ Customized for Purchase module with fields: period, date, product, quantity, cost, suppliers, status
  */
 
+import { sortPeriodsNewestFirst } from "../periodSort";
+
+
 export interface ConfigField {
   fieldName: string;
   label: string;
@@ -277,20 +280,13 @@ export function getMetricChange(
   const periodField = configFields.find((f) => f.type === "period");
   if (!periodField) return { change: null, icon: "" };
 
-  const allUniquePeriods = Array.from(
-    new Set(
-      allData
-        .map((d) => String(d[periodField.fieldName]).trim())
-        .filter((p) => p !== "")
-    )
-  ).sort();
-
-  const currentIndex = allUniquePeriods.indexOf(currentMonth);
-  if (currentIndex <= 0) {
+  // รายการงวดเรียงใหม่ → เก่า งวดก่อนหน้าจึงอยู่ตำแหน่งถัดไป
+  const periods = getPeriodOptions(allData, configFields).map((p) => p.trim());
+  const currentIndex = periods.indexOf(currentMonth.trim());
+  const previousMonth = periods[currentIndex + 1];
+  if (currentIndex === -1 || !previousMonth) {
     return { change: null, icon: "" };
   }
-
-  const previousMonth = allUniquePeriods[currentIndex - 1];
 
   const currentData = allData.filter(
     (row) => String(row[periodField.fieldName]).trim() === currentMonth
@@ -548,19 +544,6 @@ export function getPeriodOptions(
   }
 
   
-  const periods = Array.from(
-    new Set(
-      data
-        .map((d) => d[periodField.fieldName])
-        .filter(
-          (p) =>
-            p !== null &&
-            p !== undefined &&
-            String(p).trim() !== ""
-        )
-        .map(String)
-    )
-  ).sort();
-
-  return periods;
+  const dateField = configFields.find((f) => f.type === "date");
+  return sortPeriodsNewestFirst(data, periodField.fieldName, dateField?.fieldName, normalizeDate);
 }

@@ -4,6 +4,9 @@
  *  Performance Scoring: Late (30) + Leave (30) + OT (40) = 100 points
  */
 
+import { sortPeriodsNewestFirst } from "../periodSort";
+
+
 export interface ConfigField {
   fieldName: string;
   label: string;
@@ -195,20 +198,13 @@ export function getMetricChange(
   const periodField = configFields.find((f) => f.type === "period");
   if (!periodField) return { change: null, icon: "" };
 
-  const allUniquePeriods = Array.from(
-    new Set(
-      allData
-        .map((d) => String(d[periodField.fieldName]).trim())
-        .filter((p) => p !== "")
-    )
-  ).sort();
-
-  const currentIndex = allUniquePeriods.indexOf(currentPeriod);
-  if (currentIndex <= 0) {
+  // รายการงวดเรียงใหม่ → เก่า งวดก่อนหน้าจึงอยู่ตำแหน่งถัดไป
+  const periods = getPeriodOptions(allData, configFields).map((p) => p.trim());
+  const currentIndex = periods.indexOf(currentPeriod.trim());
+  const previousPeriod = periods[currentIndex + 1];
+  if (currentIndex === -1 || !previousPeriod) {
     return { change: null, icon: "" };
   }
-
-  const previousPeriod = allUniquePeriods[currentIndex - 1];
 
   const currentData = allData.filter(
     (row) => String(row[periodField.fieldName]).trim() === currentPeriod
@@ -481,19 +477,7 @@ export function getPeriodOptions(
     return [];
   }
 
-  return Array.from(
-    new Set(
-      data
-        .map((d) => d[periodField.fieldName])
-        .filter(
-          (p) =>
-            p !== null &&
-            p !== undefined &&
-            String(p).trim() !== ""
-        )
-        .map(String)
-    )
-  ).sort();
+  return sortPeriodsNewestFirst(data, periodField.fieldName);
 }
 
 /**

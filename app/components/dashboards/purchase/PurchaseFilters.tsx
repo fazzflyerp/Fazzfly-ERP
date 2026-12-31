@@ -10,6 +10,7 @@ import {
   getAvailableDatesFromData,
   getPeriodOptions,
 } from "./purchaseUtils";
+import YearPeriodOptions from "../YearPeriodOptions";
 
 interface PurchaseFiltersProps {
   config: ConfigField[];
@@ -183,6 +184,8 @@ export default function PurchaseFilters({
 
                   {/* Options */}
                   <div className="max-h-64 overflow-y-auto">
+                    <YearPeriodOptions periods={periodOptions} selectedPeriods={selectedPeriods}
+                      onPeriodToggle={onPeriodToggle} onDone={() => setShowDropdown(false)} />
                     {periodOptions.map((period) => (
                       <label
                         key={period}

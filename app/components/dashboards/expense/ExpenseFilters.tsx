@@ -4,7 +4,7 @@
  */
 
 import React, { useState, useEffect } from "react";
-import { ConfigField, getPeriodOptions } from "./expenseUtils";
+import { ConfigField, getPeriodOptions, normalizeDate } from "./expenseUtils";
 
 interface ExpenseFiltersProps {
   config: ConfigField[];
@@ -28,6 +28,7 @@ interface ExpenseFiltersProps {
 function todayISO() { return new Date().toISOString().split("T")[0]; }
 function daysAgoISO(n: number) { const d = new Date(); d.setDate(d.getDate() - n); return d.toISOString().split("T")[0]; }
 function startOfMonthISO() { const d = new Date(); d.setDate(1); return d.toISOString().split("T")[0]; }
+function startOfYearISO() { return `${new Date().getFullYear()}-01-01`; }
 
 const PRESETS = [
   { label: "ทั้งหมด",  from: "",                to: ""          },
@@ -35,6 +36,7 @@ const PRESETS = [
   { label: "7 วัน",    from: daysAgoISO(7),      to: todayISO()  },
   { label: "30 วัน",   from: daysAgoISO(30),     to: todayISO()  },
   { label: "เดือนนี้", from: startOfMonthISO(),  to: todayISO()  },
+  { label: "ปีนี้",     from: startOfYearISO(),   to: todayISO()  },
 ];
 
 export default function ExpenseFilters({
@@ -51,6 +53,20 @@ export default function ExpenseFilters({
 
   const activePreset = PRESETS.find((p) => p.from === dateFrom && p.to === dateTo) ?? null;
   const hasDateFilter = !!(dateFrom || dateTo);
+
+  // รายปี: ดึงปีจากคอลัมน์วันที่ แล้วกรองด้วยช่วงวันที่ 1 ม.ค. – 31 ธ.ค.
+  const dateField = config.find((f) => f.type === "date");
+  const yearOptions = dateField
+    ? Array.from(new Set(allData.map((r) => normalizeDate(String(r[dateField.fieldName] || ""))?.slice(0, 4)).filter((y): y is string => !!y))).sort().reverse()
+    : [];
+  const activeYear = yearOptions.find((y) => dateFrom === `${y}-01-01` && dateTo === `${y}-12-31`) ?? null;
+
+  const handleYearRange = (year: string) => {
+    selectedPeriods.forEach((p) => onPeriodToggle(p));
+    onDateFromChange(activeYear === year ? "" : `${year}-01-01`);
+    onDateToChange(activeYear === year ? "" : `${year}-12-31`);
+    setShowDropdown(false);
+  };
 
   return (
     <div className="bg-white rounded-xl lg:rounded-2xl p-4 lg:p-6 border border-slate-200 shadow-sm">
@@ -87,7 +103,7 @@ export default function ExpenseFilters({
             disabled={loading || periodOptions.length === 0}
             className="w-full px-3 lg:px-4 py-2 lg:py-2.5 bg-white border border-slate-300 text-slate-900 rounded-lg text-xs lg:text-sm font-medium text-left flex items-center justify-between hover:border-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:bg-slate-50 disabled:text-slate-500 transition-all">
             <span className="truncate">
-              {loading ? "กำลังโหลด..." : periodOptions.length === 0 ? "ไม่มีข้อมูล" : selectedPeriods.length === 0 ? "เลือกช่วงเวลา" : selectedPeriods.length === periodOptions.length ? "ทั้งหมด" : selectedPeriods.length === 1 ? selectedPeriods[0] : `${selectedPeriods.length} ช่วง`}
+              {loading ? "กำลังโหลด..." : periodOptions.length === 0 ? "ไม่มีข้อมูล" : selectedPeriods.length === 0 ? (activeYear ? `ปี ${activeYear}` : "เลือกช่วงเวลา") : selectedPeriods.length === periodOptions.length ? "ทั้งหมด" : selectedPeriods.length === 1 ? selectedPeriods[0] : `${selectedPeriods.length} ช่วง`}
             </span>
             <svg className={`w-4 h-4 text-slate-500 transition-transform flex-shrink-0 ml-2 ${showDropdown ? "rotate-180" : ""}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
@@ -107,6 +123,18 @@ export default function ExpenseFilters({
                   </label>
                 </div>
                 <div className="max-h-48 sm:max-h-64 overflow-y-auto">
+                  {yearOptions.length > 0 && (
+                    <>
+                      <p className="px-3 py-1.5 text-xs font-semibold text-slate-500 bg-slate-50">รายปี</p>
+                      {yearOptions.map((year) => (
+                        <button key={year} type="button" onClick={() => handleYearRange(year)}
+                          className={`w-full text-left p-2 lg:p-3 border-b border-slate-100 text-xs lg:text-sm font-medium transition-colors ${activeYear === year ? "bg-blue-50 text-blue-700" : "text-slate-900 hover:bg-slate-50"}`}>
+                          ปี {year}
+                        </button>
+                      ))}
+                      <p className="px-3 py-1.5 text-xs font-semibold text-slate-500 bg-slate-50">รายเดือน</p>
+                    </>
+                  )}
                   {periodOptions.map((period) => (
                     <label key={period} className="flex items-center gap-3 cursor-pointer hover:bg-slate-50 p-2 lg:p-3 border-b border-slate-100 last:border-b-0 transition-colors text-xs lg:text-sm">
                       <input type="checkbox" checked={selectedPeriods.includes(period)} onChange={() => onPeriodToggle(period)}
@@ -146,7 +174,7 @@ export default function ExpenseFilters({
               disabled={loading}
               className="flex-1 min-w-0 px-3 py-2 bg-white border border-slate-300 text-slate-900 rounded-lg text-xs lg:text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:bg-slate-50 disabled:text-slate-500 transition-colors" />
           </div>
-          {hasDateFilter && !activePreset && (
+          {hasDateFilter && !activePreset && !activeYear && (
             <p className="text-xs text-blue-600 mt-1.5">กรองวันที่แบบกำหนดเอง</p>
           )}
         </div>

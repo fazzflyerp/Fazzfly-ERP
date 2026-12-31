@@ -13,6 +13,7 @@ import {
   ConfigField,
   getPeriodOptions,
 } from "@/app/components/dashboards/financial/financialUtils";
+import YearPeriodOptions from "../YearPeriodOptions";
 
 interface FinancialFiltersProps {
   config: ConfigField[];
@@ -169,6 +170,8 @@ export default function FinancialFilters({
 
                 {/* Options */}
                 <div className="max-h-48 sm:max-h-64 overflow-y-auto">
+                  <YearPeriodOptions periods={periodOptions} selectedPeriods={selectedPeriods}
+                    onPeriodToggle={onPeriodToggle} onDone={() => setShowDropdown(false)} />
                   {periodOptions.map((period) => (
                     <label
                       key={period}

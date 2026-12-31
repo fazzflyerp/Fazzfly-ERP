@@ -13,6 +13,7 @@ import {
   ConfigField,
   getPeriodOptionsFromData,
 } from "@/app/components/dashboards/payroll/payrollUtils";
+import YearPeriodOptions from "../YearPeriodOptions";
 
 interface PayrollFiltersProps {
   config: ConfigField[];
@@ -173,6 +174,8 @@ export default function PayrollFilters({
 
                 {/* Options */}
                 <div className="max-h-48 sm:max-h-64 overflow-y-auto">
+                  <YearPeriodOptions periods={periodOptions} selectedPeriods={selectedPeriods}
+                    onPeriodToggle={onPeriodToggle} onDone={() => setShowDropdown(false)} />
                   {periodOptions.map((period) => (
                     <label
                       key={period}
