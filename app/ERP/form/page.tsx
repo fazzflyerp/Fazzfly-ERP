@@ -277,6 +277,7 @@ export default function FormPage() {
         const result = checkSalesRows({
             rows,
             paymentFields: formFields.filter(f => /^payment_/i.test(f.fieldName) && f !== memberPayField).map(f => f.fieldName),
+            priceTypeFields: formFields.filter(f => /^price_type_/i.test(f.fieldName)).map(f => f.fieldName),
             memberField: memberPayField!.fieldName,
             balance: needsBalance && customerId ? await fetchMemberBalance(customerId) : null,
             usualQuantity,

@@ -4,6 +4,8 @@ export interface SalesCheckInput {
   rows: Record<string, string>[];
   /** ชื่อ field ช่องทางชำระ (ไม่รวม Member) */
   paymentFields: string[];
+  /** ชื่อ field ประเภทราคา (ราคาปกติ / ราคาพิเศษ) */
+  priceTypeFields: string[];
   /** ชื่อ field ของช่อง "ใช้ Member" */
   memberField: string;
   /** วงเงินคงเหลือก่อนบิลนี้, null = ตรวจไม่ได้ */
@@ -29,7 +31,7 @@ const baht = (value: number) => value.toLocaleString("th-TH", { maximumFractionD
 const differs = (a: number, b: number) => Math.abs(a - b) > 0.01;
 
 export function checkSalesRows(input: SalesCheckInput): SalesCheckResult {
-  const { rows, paymentFields, memberField, usualQuantity } = input;
+  const { rows, paymentFields, priceTypeFields, memberField, usualQuantity } = input;
   const errors: string[] = [];
   const warnings: string[] = [];
   const summary: string[] = [];
@@ -61,6 +63,9 @@ export function checkSalesRows(input: SalesCheckInput): SalesCheckResult {
       if (usedTyped > 0) errors.push(`${label}: มียอด "Member" แต่สถานะไม่ใช่ "ตัด Member"`);
       if (price > 0 && differs(paid, price))
         errors.push(`${label}: ช่องทางชำระรวม ${baht(paid)} ไม่เท่าจำนวนเงิน ${baht(price)}`);
+      // ช่องราคาปกติใช้คิดค่าคอม ถ้าไม่เลือกประเภทราคา รายการนั้นจะไม่ได้คอม
+      if (price > 0 && priceTypeFields.length > 0 && !priceTypeFields.some((field) => num(row[field]) > 0))
+        errors.push(`${label}: เลือก "ประเภทของราคา" (ราคาปกติ / ราคาพิเศษ)`);
       if (price <= 0 && !isFreeStatus(status)) {
         if (billHasPrice) warnings.push(`${label}: ${program} ไม่มีจำนวนเงิน`);
         else errors.push(`${label}: ต้องกรอก "จำนวนเงิน" (ยกเว้นของแถม / ตัดคอร์ส)`);
