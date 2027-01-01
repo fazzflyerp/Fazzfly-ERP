@@ -440,7 +440,11 @@ export default function FormPage() {
                         ...customerData,
                         lineItems: lineItems.filter((row) =>
                             Object.values(row).some((v) => v)
-                        ),
+                        ).map((row) => {
+                            // ตัด Member ไม่ลงราคาปกติ/พิเศษ เพราะช่องราคาปกติใช้คิดค่าคอม
+                            if (!hasSalesChecks || !isCutMemberStatus(row.program_status || "")) return row;
+                            return Object.fromEntries(Object.entries(row).filter(([key]) => !isPriceTypeField(key)));
+                        }),
                     },
                     fields: formFields,
                 }
@@ -1070,7 +1074,9 @@ export default function FormPage() {
                                         {/* ── ประเภทของราคา + ช่องทางชำระ ── */}
                                         {(() => {
                                             const allF = lineItemFields.length > 0 ? lineItemFields : formFields;
-                                            const priceGroup = allF.filter(f => isPriceTypeField(f.fieldName));
+                                            const priceGroup = hasSalesChecks && isCutMemberStatus(row.program_status || "")
+                                                ? []
+                                                : allF.filter(f => isPriceTypeField(f.fieldName));
                                             const paymentGroup = allF.filter(f => isPaymentField(f.fieldName));
                                             if (priceGroup.length === 0 && paymentGroup.length === 0) return null;
                                             return (
